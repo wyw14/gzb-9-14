@@ -41,3 +41,7 @@ export function createExchange(myItemId, targetItemId) {
 export function getMyExchanges(userId) {
   return api.get('/exchanges/my', { params: { userId } }).then(res => res.data)
 }
+
+export function getSimilarItems(id, userId, limit) {
+  return api.get(`/items/${id}/similar`, { params: { userId, limit } }).then(res => res.data)
+}

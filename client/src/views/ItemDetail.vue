@@ -115,16 +115,89 @@
         </div>
       </div>
     </div>
+
+    <div v-if="!similarLoading && similarItems.length > 0" style="margin-top:40px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <h3 style="margin:0;font-size:20px;">
+          🎁 相似盲盒推荐
+          <span style="font-size:13px;color:#999;font-weight:normal;margin-left:8px;">
+            基于「{{ getCategoryName(item.category) }}」类别和神秘标签匹配
+          </span>
+        </h3>
+      </div>
+      <div class="grid grid-3" style="gap:16px;">
+        <div
+          v-for="similar in similarItems"
+          :key="similar.item.id"
+          class="card"
+          style="cursor:pointer;transition:transform .2s,box-shadow .2s;"
+          @click="goToDetail(similar.item.id)"
+        >
+          <div style="position:relative;">
+            <div style="width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#f0f0f0;">
+              <img
+                :src="appendAuth(similar.item.image)"
+                alt="物品图片"
+                style="width:100%;height:100%;object-fit:cover;"/>
+            </div>
+            <div style="position:absolute;top:8px;right:8px;">
+              <span class="badge badge-available" style="font-size:11px;">可交换</span>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <h4 style="margin:0 0 8px 0;font-size:15px;">
+              {{ getCategoryName(similar.item.category) }}
+            </h4>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;">
+              <span
+                v-for="tag in similar.item.mysteryTags"
+                :key="tag"
+                class="tag"
+                style="font-size:11px;padding:2px 8px;"
+              >
+                {{ tag }}
+              </span>
+            </div>
+            <div style="padding:10px;background:#eef2ff;border-radius:8px;">
+              <p style="margin:0 0 4px 0;font-size:12px;color:#667eea;font-weight:500;">
+                推荐依据
+              </p>
+              <ul style="margin:0;padding-left:16px;font-size:12px;color:#555;line-height:1.5;">
+                <li v-for="(reason, idx) in similar.reasons" :key="idx">{{ reason }}</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="similarLoading" style="margin-top:40px;text-align:center;padding:40px;color:#999;">
+      <div class="card" style="max-width:900px;margin:0 auto;">
+        <p>正在为您寻找相似盲盒...</p>
+      </div>
+    </div>
+
+    <div v-if="!similarLoading && similarItems.length === 0 && item" style="margin-top:40px;">
+      <div class="card" style="max-width:900px;margin:0 auto;padding:32px;text-align:center;background:#fafafa;">
+        <p style="margin:0 0 8px 0;font-size:16px;color:#666;">
+          🔍 暂时没有找到相似的盲盒
+        </p>
+        <p style="margin:0;font-size:13px;color:#999;">
+          目前市场中没有与该盲盒「{{ getCategoryName(item.category) }}」类别和标签匹配的可交换物品
+        </p>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { getItemDetail, getMyItems, createExchange, appendAuth } from '../api/index.js'
+import { useRoute, useRouter } from 'vue-router'
+import { getItemDetail, getMyItems, createExchange, appendAuth, getSimilarItems } from '../api/index.js'
 import { userStore } from '../store/user.js'
 
 const route = useRoute()
+const router = useRouter()
 
 const item = ref(null)
 const loading = ref(true)
@@ -132,6 +205,8 @@ const myItems = ref([])
 const myItemsLoading = ref(true)
 const selectedMyItemId = ref('')
 const exchanging = ref(false)
+const similarItems = ref([])
+const similarLoading = ref(false)
 
 const categories = {
   book: '书籍类',
@@ -165,6 +240,19 @@ async function loadItem() {
   }
 }
 
+async function loadSimilarItems() {
+  similarLoading.value = true
+  try {
+    const data = await getSimilarItems(route.params.id, userStore.user.id, 6)
+    similarItems.value = data.items || []
+  } catch (e) {
+    console.error(e)
+    similarItems.value = []
+  } finally {
+    similarLoading.value = false
+  }
+}
+
 async function loadMyItems() {
   myItemsLoading.value = true
   try {
@@ -192,8 +280,13 @@ async function handleExchange() {
   }
 }
 
+function goToDetail(id) {
+  router.push(`/item/${id}`)
+}
+
 onMounted(function() {
   loadItem()
   loadMyItems()
+  loadSimilarItems()
 })
 </script>

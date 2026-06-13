@@ -352,6 +352,71 @@ app.delete('/api/items/:id', (req, res) => {
   res.json({ message: '删除成功' });
 });
 
+app.get('/api/items/:id/similar', (req, res) => {
+  const { id } = req.params;
+  const { userId, limit } = req.query;
+  const items = readItems();
+  const currentItem = items.find(i => i.id === id);
+
+  if (!currentItem) {
+    return res.status(404).json({ error: '物品不存在' });
+  }
+
+  const maxLimit = Math.min(parseInt(limit) || 6, 12);
+  const currentTags = currentItem.mysteryTags || [];
+  const currentCategory = currentItem.category;
+
+  const candidates = items.filter(item => {
+    if (item.id === id) return false;
+    if (item.status !== 'available') return false;
+    if (userId && item.ownerId === userId) return false;
+    return true;
+  });
+
+  const scored = candidates.map(item => {
+    let score = 0;
+    const reasons = [];
+    const itemTags = item.mysteryTags || [];
+
+    if (item.category === currentCategory) {
+      score += 50;
+      reasons.push('类别相同');
+    }
+
+    const matchedTags = itemTags.filter(tag => currentTags.includes(tag));
+    if (matchedTags.length > 0) {
+      score += matchedTags.length * 20;
+      reasons.push(`匹配标签：${matchedTags.join('、')}`);
+    }
+
+    if (score === 0) return null;
+
+    return {
+      item: {
+        id: item.id,
+        category: item.category,
+        mysteryTags: item.mysteryTags,
+        image: getPublicImage(item),
+        createdAt: item.createdAt,
+        status: item.status
+      },
+      score,
+      reasons
+    };
+  }).filter(Boolean);
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const results = scored.slice(0, maxLimit);
+
+  res.json({
+    total: results.length,
+    category: currentCategory,
+    mysteryTags: currentTags,
+    items: results
+  });
+});
+
 app.get('/uploads/:filename', async (req, res) => {
   const { filename } = req.params;
   const filePath = path.join(UPLOADS_DIR, filename);
